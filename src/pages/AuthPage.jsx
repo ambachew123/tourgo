@@ -1,0 +1,89 @@
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/auth/AuthContext';
+import { Notice, SubmitButton } from '../components/UI';
+import { DEMO_MODE } from '../services/api';
+import { normalizeRole } from '../types';
+import { useLanguage } from '../context/LanguageContext';
+
+function homeForRole(user) {
+  const role = normalizeRole(user);
+  if (role === 'TOUR_GUIDE') return '/guide';
+  if (role === 'SUPER_ADMIN') return '/admin';
+  return '/bookings';
+}
+
+export default function AuthPage({ mode }) {
+  const { t } = useLanguage();
+  const isSignup = mode === 'signup';
+  const isStaff = mode === 'staff-login';
+  const [fields, setFields] = useState({ name: '', identifier: '', password: '', phone: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const { signIn, signUp } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const set = (key) => (event) => setFields((current) => ({ ...current, [key]: event.target.value }));
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError('');
+    if (fields.password.length < 8) { setError(t('Use a password with at least 8 characters.')); return; }
+    if (isSignup && !fields.name.trim()) { setError(t('Add your name to get started.')); return; }
+    if (!fields.identifier.trim()) { setError(t(isStaff ? 'Enter your username or email.' : 'Enter your email or phone number.')); return; }
+    if (!isStaff && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.identifier.trim()) && !/^\+?[\d\s().-]{7,18}$/.test(fields.identifier.trim())) {
+      setError(t('Enter a valid email address or phone number.'));
+      return;
+    }
+    setBusy(true);
+    try {
+      if (isSignup) {
+        const contact = fields.identifier.trim();
+        const credentials = {
+          ...(contact.includes('@') ? { email: contact } : { phone: contact }),
+          password: fields.password,
+        };
+        const result = await signUp({
+          name: fields.name.trim(),
+          ...credentials,
+        });
+        if (result?.token || result?.accessToken || result?.access_token) navigate('/bookings', { replace: true });
+        else {
+          await signIn(credentials);
+          navigate('/bookings', { replace: true });
+        }
+      } else {
+        const payload = isStaff
+          ? { usernameOrEmail: fields.identifier.trim(), password: fields.password }
+          : { ...(fields.identifier.includes('@') ? { email: fields.identifier.trim() } : { phone: fields.identifier.trim() }), password: fields.password };
+        const user = await signIn(payload, isStaff);
+        navigate(location.state?.from?.pathname || homeForRole(user), { replace: true });
+      }
+    } catch (requestError) {
+      setError(requestError.message || t('We couldn’t complete that request. Please try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <main className="auth-layout"><div className="auth-image"><div className="auth-image-shade" /><div className="auth-image-copy"><span className="eyebrow">{t('THE ROYAL CITY AWAITS')}</span><h2>{t('Come for the')}<br />{t('castles. Stay for')}<br /><em>{t('the stories.')}</em></h2><span>{t('GONDAR · AMHARA REGION')}</span></div></div>
+    <div className="auth-form-wrap"><div className="auth-form-inner">
+      <span className="eyebrow">{t(isStaff ? 'TEAM & LOCAL EXPERTS' : 'YOUR NEXT ADVENTURE STARTS HERE')}</span>
+      <h1>{t(isSignup ? 'Let’s get you there.' : isStaff ? 'Welcome back.' : 'Good to have you.')}</h1>
+      <p className="auth-intro">{t(isSignup ? 'Create your account and start planning a trip that feels like you.' : isStaff ? 'Sign in to manage your assignments and trips.' : 'Sign in to pick up where your Gondar story left off.')}</p>
+      {DEMO_MODE && <Notice kind="info">{t(isStaff ? "Demo mode: use a username containing “guide” or “admin” to preview staff dashboards." : 'Demo mode: your account is stored in this browser only; no backend is connected.')}</Notice>}
+      {location.state?.message && <Notice kind="success">{t(location.state.message)}</Notice>}
+      <form onSubmit={submit} className="auth-form">
+        {isSignup && <label>{t('Your name')}<input autoComplete="name" value={fields.name} onChange={set('name')} placeholder={t('e.g. Hana Tadesse')} /></label>}
+        <label>{t(isStaff ? 'Username or email' : 'Email or phone')}<input autoComplete={isStaff ? 'username' : 'email'} value={fields.identifier} onChange={set('identifier')} placeholder={t(isStaff ? 'Your username or email' : 'you@example.com')} /></label>
+        {isSignup && <label>{t('Phone')} <span className="optional">({t('optional')})</span><input autoComplete="tel" value={fields.phone} onChange={set('phone')} placeholder="+251 ..." /></label>}
+        <label>{t('Password')}<input autoComplete={isSignup ? 'new-password' : 'current-password'} type="password" value={fields.password} onChange={set('password')} placeholder={t('At least 8 characters')} /></label>
+        <Notice>{error}</Notice>
+        <SubmitButton busy={busy} className="button button-primary button-full">{t(isSignup ? 'Create my account' : 'Sign in')} <span>↗</span></SubmitButton>
+      </form>
+      {!isStaff && <p className="auth-switch">{t(isSignup ? 'Already have an account?' : 'New to TOURGO?')} <Link to={isSignup ? '/login' : '/signup'}>{t(isSignup ? 'Sign in' : 'Create an account')}</Link></p>}
+      {!isStaff && <Link to="/staff-login" className="staff-link">{t('Are you a guide or team member?')} <span>{t('Staff sign in')} ↗</span></Link>}
+      {isStaff && <Link to="/login" className="staff-link">{t('Looking to book a trip?')} <span>{t('Tourist sign in')} ↗</span></Link>}
+    </div></div>
+  </main>;
+}
