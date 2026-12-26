@@ -11,9 +11,9 @@ A responsive React + Vite frontend for Gondar hotel stays, local guide bookings,
 
 Use `npm run build` to create a production bundle in `dist/`.
 
-In demo mode, tourist accounts and bookings are saved in this browser only; no API is required. Demo staff sign-in accepts a username containing `guide` or `admin`. For backend mode, the frontend calls the catalog endpoints `/api/hotels`, `/api/guides`, and `/api/attractions`; auth endpoints `/api/auth/tourist/login`, `/api/auth/tourist/signup`, and `/api/auth/login`; and the booking, guide, and admin endpoints described in the TOURGO requirements. The API should allow browser requests from the Vite origin (CORS).
+In demo mode, tourist accounts, catalog entries, guide credentials, bookings, simulated payments, and SMS logs are saved in this browser only; no API is required. Create a guide account from the Admin dashboard, then use its generated username and password at Staff sign in. The admin demo accepts a username containing `admin`. For backend mode, the frontend calls the catalog endpoints `/api/hotels`, `/api/guides`, and `/api/attractions`; auth endpoints `/api/auth/tourist/login`, `/api/auth/tourist/signup`, and `/api/auth/login`; and the booking, guide, and admin endpoints described in the TOURGO requirements. The API should allow browser requests from the Vite origin (CORS).
 
-Guide pricing is a single fee per tour; hotel payments remain separate and payable at the hotel. Use the language button in the header to switch between English and Amharic.
+Guide pricing is a single fee per tour; the simulated checkout charges for the guide and attraction entry per guest only. Hotel payments remain separate and payable at the hotel. Guide pickup and tour progress updates are shared with the tourist and admin views. Use the language button in the header to switch between English and Amharic.
 
 JWT access tokens are kept in browser local storage for this frontend prototype and attached as bearer tokens to API requests. Production deployments should use the backend's approved secure token/session strategy.
 

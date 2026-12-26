@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { api, DEMO_MODE } from '../../services/api';
+import { useDemoData } from '../DemoDataContext';
 
 const AuthContext = createContext(null);
 const TOKEN_KEY = 'tourgo_token';
@@ -26,6 +27,7 @@ function saveSession(user) {
 }
 
 export function AuthProvider({ children }) {
+  const { guides, tourists, upsertTourist } = useDemoData();
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
   const [user, setUser] = useState(() => {
     try {
@@ -47,17 +49,27 @@ export function AuthProvider({ children }) {
   const signIn = async (credentials, staff = false) => {
     if (DEMO_MODE) {
       const identity = credentials.usernameOrEmail || credentials.email || credentials.phone || '';
-      const role = !staff ? 'TOURIST' : /admin/i.test(identity) ? 'SUPER_ADMIN' : 'TOUR_GUIDE';
-      if (staff && !/admin|guide/i.test(identity)) {
-        throw new Error("Demo staff sign-in: use a username containing 'guide' or 'admin'.");
+      let matchedGuide;
+      let matchedTourist;
+      let role = 'TOURIST';
+      if (staff) {
+        matchedGuide = guides.find((guide) => guide.username?.toLowerCase() === identity.trim().toLowerCase()
+          && guide.password === credentials.password);
+        if (matchedGuide) role = 'TOUR_GUIDE';
+        else if (/admin/i.test(identity)) role = 'SUPER_ADMIN';
+        else throw new Error('Username or password is incorrect. Guide accounts are created by an administrator.');
+      } else {
+        matchedTourist = tourists.find((tourist) => (credentials.email && tourist.email?.toLowerCase() === credentials.email.toLowerCase())
+          || (credentials.phone && tourist.phone === credentials.phone));
       }
       const nextUser = {
-        id: `demo-${Date.now()}`,
-        name: staff ? (role === 'SUPER_ADMIN' ? 'TOURGO Admin' : 'Local Guide') : identity,
-        email: credentials.email || undefined,
-        phone: credentials.phone || undefined,
+        id: matchedGuide?.id || matchedTourist?.id || `demo-${Date.now()}`,
+        name: staff ? (role === 'SUPER_ADMIN' ? 'TOURGO Admin' : matchedGuide.name) : (matchedTourist?.name || identity),
+        email: matchedGuide?.email || matchedTourist?.email || credentials.email || undefined,
+        phone: matchedGuide?.phone || matchedTourist?.phone || credentials.phone || undefined,
         role,
       };
+      if (!staff) Object.assign(nextUser, upsertTourist(nextUser));
       const nextToken = saveSession(nextUser);
       setToken(nextToken);
       setUser(nextUser);
@@ -84,6 +96,8 @@ export function AuthProvider({ children }) {
         phone: details.phone,
         role: 'TOURIST',
       };
+      const tourist = upsertTourist(nextUser);
+      Object.assign(nextUser, tourist);
       const token = saveSession(nextUser);
       setToken(token);
       setUser(nextUser);
@@ -109,7 +123,7 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const value = useMemo(() => ({ token, user, signIn, signUp, signOut }), [token, user]);
+  const value = useMemo(() => ({ token, user, signIn, signUp, signOut }), [token, user, guides, tourists, upsertTourist]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

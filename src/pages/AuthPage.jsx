@@ -13,6 +13,14 @@ function homeForRole(user) {
   return '/bookings';
 }
 
+function allowedDestination(user, requestedPath) {
+  const role = normalizeRole(user);
+  if (role === 'TOUR_GUIDE' && requestedPath?.startsWith('/guide')) return requestedPath;
+  if (role === 'SUPER_ADMIN' && requestedPath?.startsWith('/admin')) return requestedPath;
+  if (role === 'TOURIST' && ['/booking', '/bookings'].some((path) => requestedPath?.startsWith(path))) return requestedPath;
+  return homeForRole(user);
+}
+
 export default function AuthPage({ mode }) {
   const { t } = useLanguage();
   const isSignup = mode === 'signup';
@@ -57,7 +65,7 @@ export default function AuthPage({ mode }) {
           ? { usernameOrEmail: fields.identifier.trim(), password: fields.password }
           : { ...(fields.identifier.includes('@') ? { email: fields.identifier.trim() } : { phone: fields.identifier.trim() }), password: fields.password };
         const user = await signIn(payload, isStaff);
-        navigate(location.state?.from?.pathname || homeForRole(user), { replace: true });
+        navigate(allowedDestination(user, location.state?.from?.pathname), { replace: true });
       }
     } catch (requestError) {
       setError(requestError.message || t('We couldn’t complete that request. Please try again.'));
@@ -71,7 +79,7 @@ export default function AuthPage({ mode }) {
       <span className="eyebrow">{t(isStaff ? 'TEAM & LOCAL EXPERTS' : 'YOUR NEXT ADVENTURE STARTS HERE')}</span>
       <h1>{t(isSignup ? 'Let’s get you there.' : isStaff ? 'Welcome back.' : 'Good to have you.')}</h1>
       <p className="auth-intro">{t(isSignup ? 'Create your account and start planning a trip that feels like you.' : isStaff ? 'Sign in to manage your assignments and trips.' : 'Sign in to pick up where your Gondar story left off.')}</p>
-      {DEMO_MODE && <Notice kind="info">{t(isStaff ? "Demo mode: use a username containing “guide” or “admin” to preview staff dashboards." : 'Demo mode: your account is stored in this browser only; no backend is connected.')}</Notice>}
+      {DEMO_MODE && <Notice kind="info">{t(isStaff ? 'Demo mode: sign in with a guide username and password created by an admin. Admin preview accepts a username containing “admin”.' : 'Demo mode: your account is stored in this browser only; no backend is connected.')}</Notice>}
       {location.state?.message && <Notice kind="success">{t(location.state.message)}</Notice>}
       <form onSubmit={submit} className="auth-form">
         {isSignup && <label>{t('Your name')}<input autoComplete="name" value={fields.name} onChange={set('name')} placeholder={t('e.g. Hana Tadesse')} /></label>}
