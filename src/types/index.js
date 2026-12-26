@@ -9,3 +9,7 @@
 export function normalizeRole(user) {
   return String(user?.role || user?.authorities?.[0] || '').toUpperCase().replace(/^ROLE_/, '');
 }
+
+export function isUserRole(role) {
+  return ['TOURIST', 'TOUR_GUIDE', 'SUPER_ADMIN'].includes(role);
+}

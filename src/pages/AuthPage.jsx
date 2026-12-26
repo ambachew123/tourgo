@@ -28,7 +28,7 @@ export default function AuthPage({ mode }) {
   const [fields, setFields] = useState({ name: '', identifier: '', password: '', phone: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const set = (key) => (event) => setFields((current) => ({ ...current, [key]: event.target.value }));
@@ -51,15 +51,12 @@ export default function AuthPage({ mode }) {
           ...(contact.includes('@') ? { email: contact } : { phone: contact }),
           password: fields.password,
         };
-        const result = await signUp({
+        await signUp({
           name: fields.name.trim(),
           ...credentials,
         });
-        if (result?.token || result?.accessToken || result?.access_token) navigate('/bookings', { replace: true });
-        else {
-          await signIn(credentials);
-          navigate('/bookings', { replace: true });
-        }
+        signOut();
+        navigate('/login', { replace: true, state: { message: 'Account created. Sign in to open your dashboard.' } });
       } else {
         const payload = isStaff
           ? { usernameOrEmail: fields.identifier.trim(), password: fields.password }
@@ -74,12 +71,12 @@ export default function AuthPage({ mode }) {
     }
   };
 
-  return <main className="auth-layout"><div className="auth-image"><div className="auth-image-shade" /><div className="auth-image-copy"><span className="eyebrow">{t('THE ROYAL CITY AWAITS')}</span><h2>{t('Come for the')}<br />{t('castles. Stay for')}<br /><em>{t('the stories.')}</em></h2><span>{t('GONDAR · AMHARA REGION')}</span></div></div>
+  return <main className="auth-layout"><div className={`auth-image ${isSignup ? 'signup-auth-image' : ''}`} aria-label={isSignup ? 'Entrance to the University of Gondar' : undefined}><div className="auth-image-shade" /><div className="auth-image-copy"><span className="eyebrow">{t('THE ROYAL CITY AWAITS')}</span><h2>{t('Come for the')}<br />{t('castles. Stay for')}<br /><em>{t('the stories.')}</em></h2><span>{t('GONDAR · AMHARA REGION')}</span></div></div>
     <div className="auth-form-wrap"><div className="auth-form-inner">
       <span className="eyebrow">{t(isStaff ? 'TEAM & LOCAL EXPERTS' : 'YOUR NEXT ADVENTURE STARTS HERE')}</span>
       <h1>{t(isSignup ? 'Let’s get you there.' : isStaff ? 'Welcome back.' : 'Good to have you.')}</h1>
       <p className="auth-intro">{t(isSignup ? 'Create your account and start planning a trip that feels like you.' : isStaff ? 'Sign in to manage your assignments and trips.' : 'Sign in to pick up where your Gondar story left off.')}</p>
-      {DEMO_MODE && <Notice kind="info">{t(isStaff ? 'Demo mode: sign in with a guide username and password created by an admin. Admin preview accepts a username containing “admin”.' : 'Demo mode: your account is stored in this browser only; no backend is connected.')}</Notice>}
+      {DEMO_MODE && <Notice kind="info">{t(isStaff ? 'Demo mode: guides use admin-created credentials. Configure VITE_DEMO_ADMIN_USERNAME and VITE_DEMO_ADMIN_PASSWORD in .env for Admin access.' : 'Demo mode: your account is stored in this browser only; no backend is connected.')}</Notice>}
       {location.state?.message && <Notice kind="success">{t(location.state.message)}</Notice>}
       <form onSubmit={submit} className="auth-form">
         {isSignup && <label>{t('Your name')}<input autoComplete="name" value={fields.name} onChange={set('name')} placeholder={t('e.g. Hana Tadesse')} /></label>}

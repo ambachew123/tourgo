@@ -286,7 +286,7 @@ const translations = {
   'Hotel is separate': 'የሆቴል ክፍያ የተለየ ነው',
   'Pay your room directly at the hotel. No online hotel charge.': 'የክፍል ክፍያዎን በቀጥታ በሆቴሉ ይክፈሉ። የመስመር ላይ የሆቴል ክፍያ የለም።',
   'Hotel room is paid directly at the hotel. No online hotel charge.': 'የሆቴል ክፍያውን በቀጥታ በሆቴሉ ይክፈሉ። የመስመር ላይ ክፍያ የለም።',
-  'Demo mode: use a username containing “guide” or “admin” to preview staff dashboards.': 'የሙከራ ሁኔታ፦ የአስጎብኚ ወይም የአስተዳዳሪ ማዕከልን ለማየት “guide” ወይም “admin” የያዘ ስም ይጠቀሙ።',
+  'Demo mode: guides use admin-created credentials. Configure VITE_DEMO_ADMIN_USERNAME and VITE_DEMO_ADMIN_PASSWORD in .env for Admin access.': 'የሙከራ ሁኔታ፦ አስጎብኚዎች በአስተዳዳሪ የተፈጠሩ መረጃዎችን ይጠቀማሉ። የአስተዳዳሪ መግቢያን ለማንቃት VITE_DEMO_ADMIN_USERNAME እና VITE_DEMO_ADMIN_PASSWORD በ .env ያዘጋጁ።',
   'Complete every guide field. Passwords must be at least 8 characters and the per-tour fee must be above zero.': 'የአስጎብኚውን መረጃ በሙሉ ያስገቡ። የይለፍ ቃሉ ቢያንስ 8 ፊደሎች ይኑሩት፤ የጉብኝት ዋጋውም ከዜሮ በላይ ይሁን።',
   'Demo guide created in this browser. Share these credentials with the guide.': 'የሙከራ አስጎብኚ በዚህ አሳሽ ውስጥ ተፈጥሯል። የመግቢያ መረጃዎቹን ለአስጎብኚው ያካፍሉ።',
   'LANGUAGES': 'ቋንቋዎች',

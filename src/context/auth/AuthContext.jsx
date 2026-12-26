@@ -1,10 +1,13 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { api, DEMO_MODE } from '../../services/api';
 import { useDemoData } from '../DemoDataContext';
+import { normalizeRole } from '../../types';
 
 const AuthContext = createContext(null);
 const TOKEN_KEY = 'tourgo_token';
 const USER_KEY = 'tourgo_user';
+const DEMO_ADMIN_USERNAME = String(import.meta.env.VITE_DEMO_ADMIN_USERNAME || '').trim().toLowerCase();
+const DEMO_ADMIN_PASSWORD = String(import.meta.env.VITE_DEMO_ADMIN_PASSWORD || '');
 
 function decodeToken(token) {
   try {
@@ -56,11 +59,14 @@ export function AuthProvider({ children }) {
         matchedGuide = guides.find((guide) => guide.username?.toLowerCase() === identity.trim().toLowerCase()
           && guide.password === credentials.password);
         if (matchedGuide) role = 'TOUR_GUIDE';
-        else if (/admin/i.test(identity)) role = 'SUPER_ADMIN';
+        else if (DEMO_ADMIN_USERNAME && DEMO_ADMIN_PASSWORD
+          && identity.trim().toLowerCase() === DEMO_ADMIN_USERNAME
+          && credentials.password === DEMO_ADMIN_PASSWORD) role = 'SUPER_ADMIN';
         else throw new Error('Username or password is incorrect. Guide accounts are created by an administrator.');
       } else {
         matchedTourist = tourists.find((tourist) => (credentials.email && tourist.email?.toLowerCase() === credentials.email.toLowerCase())
           || (credentials.phone && tourist.phone === credentials.phone));
+        if (!matchedTourist || matchedTourist.password !== credentials.password) throw new Error('Email or password is incorrect. Create an account before signing in.');
       }
       const nextUser = {
         id: matchedGuide?.id || matchedTourist?.id || `demo-${Date.now()}`,
@@ -80,6 +86,9 @@ export function AuthProvider({ children }) {
     const nextToken = result?.token || result?.accessToken || result?.access_token;
     if (!nextToken) throw new Error('The sign-in response did not include an access token.');
     const nextUser = result.user || decodeToken(nextToken);
+    const role = normalizeRole(nextUser);
+    const allowedRoles = staff ? ['TOUR_GUIDE', 'SUPER_ADMIN'] : ['TOURIST'];
+    if (!allowedRoles.includes(role)) throw new Error('Your account does not have permission to use this sign-in page.');
     localStorage.setItem(TOKEN_KEY, nextToken);
     localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
     setToken(nextToken);
@@ -88,31 +97,30 @@ export function AuthProvider({ children }) {
   };
 
   const signUp = async (details) => {
+    const touristDetails = {
+      name: details.name,
+      email: details.email,
+      phone: details.phone,
+      password: details.password,
+    };
     if (DEMO_MODE) {
       const nextUser = {
         id: `demo-${Date.now()}`,
-        name: details.name,
-        email: details.email,
-        phone: details.phone,
+        name: touristDetails.name,
+        email: touristDetails.email,
+        phone: touristDetails.phone,
         role: 'TOURIST',
+        password: touristDetails.password,
       };
+      const duplicate = tourists.some((tourist) => (touristDetails.email && tourist.email?.toLowerCase() === touristDetails.email.toLowerCase())
+        || (touristDetails.phone && tourist.phone === touristDetails.phone));
+      if (duplicate) throw new Error('An account with that email or phone already exists. Please sign in instead.');
       const tourist = upsertTourist(nextUser);
-      Object.assign(nextUser, tourist);
-      const token = saveSession(nextUser);
-      setToken(token);
-      setUser(nextUser);
-      return { token, user: nextUser };
+      const { password, ...profile } = tourist;
+      return { user: profile };
     }
 
-    const result = authResult(await api.post('/api/auth/tourist/signup', details));
-    const nextToken = result?.token || result?.accessToken || result?.access_token;
-    if (nextToken) {
-      const nextUser = result.user || decodeToken(nextToken);
-      localStorage.setItem(TOKEN_KEY, nextToken);
-      localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
-      setToken(nextToken);
-      setUser(nextUser);
-    }
+    const result = authResult(await api.post('/api/auth/tourist/signup', touristDetails));
     return result;
   };
 

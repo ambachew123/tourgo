@@ -6,6 +6,8 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/auth/AuthContext';
 import { useDemoData } from '../context/DemoDataContext';
 
+const GUIDE_PORTAL_COMING_SOON = true;
+
 function currentStatus(assignment) {
   return String(assignment.booking_status || assignment.status || 'BOOKED').toUpperCase();
 }
@@ -14,7 +16,7 @@ function readableStatus(status) {
   return status.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-export default function GuideDashboard() {
+function GuideDashboardWorkflow() {
   const { t } = useLanguage();
   const { user } = useAuth();
   const { bookings: demoBookings, updateBooking } = useDemoData();
@@ -105,4 +107,16 @@ export default function GuideDashboard() {
         </article>;
       })}</div>}
   </div></main>;
+}
+
+function GuidePortalComingSoon() {
+  const { t } = useLanguage();
+  return <main className="inner-page"><div className="content-shell dashboard-shell">
+    <PageHeading eyebrow="YOUR DAY, YOUR WAY" title="Coming soon." text="The TOURGO guide portal is being prepared. Check back soon for your assignments and pickup details." />
+    <section className="coming-soon-card"><span className="coming-soon-icon">✳</span><div><span className="eyebrow">{t('TOURGO · LOCAL GUIDE PORTAL')}</span><h2>{t('Your next chapter is on its way.')}</h2><p>{t('We’re getting the guide experience ready. Thanks for being part of the TOURGO community.')}</p></div></section>
+  </div></main>;
+}
+
+export default function GuideDashboard() {
+  return GUIDE_PORTAL_COMING_SOON ? <GuidePortalComingSoon /> : <GuideDashboardWorkflow />;
 }

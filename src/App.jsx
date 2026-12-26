@@ -8,14 +8,16 @@ import BookingWizard from './pages/BookingWizard';
 import BookingsPage from './pages/BookingsPage';
 import GuideDashboard from './pages/GuideDashboard';
 import AdminDashboard from './pages/AdminDashboard';
-import { normalizeRole } from './types';
+import { isUserRole, normalizeRole } from './types';
 import { useLanguage } from './context/LanguageContext';
 
 function Header() {
+  const location = useLocation();
   const { user, token, signOut } = useAuth();
   const { language, toggleLanguage, t } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const role = normalizeRole(user);
+  const isAuthenticated = Boolean(token && isUserRole(role));
   const dashPath = role === 'SUPER_ADMIN' ? '/admin' : role === 'TOUR_GUIDE' ? '/guide' : '/bookings';
   return (
     <header className="site-header">
@@ -27,12 +29,12 @@ function Header() {
           <Link to="/#stays" onClick={() => setMenuOpen(false)}>{t('Stays')}</Link>
           <Link to="/#guides" onClick={() => setMenuOpen(false)}>{t('Local guides')}</Link>
           <Link to="/#places" onClick={() => setMenuOpen(false)}>{t('Things to do')}</Link>
-          {token ? <>
+          {isAuthenticated ? <>
             <Link to={dashPath} onClick={() => setMenuOpen(false)}>{t(role === 'TOUR_GUIDE' ? 'My assignments' : role === 'SUPER_ADMIN' ? 'Admin' : 'My bookings')}</Link>
             <button className="nav-signin" onClick={() => { signOut(); setMenuOpen(false); }}>{t('Sign out')}</button>
           </> : <>
             <Link className="nav-signin" to="/login" onClick={() => setMenuOpen(false)}>{t('Sign in')}</Link>
-            <Link className="button button-small button-primary" to="/signup" onClick={() => setMenuOpen(false)}>{t('Plan a trip')} <span>↗</span></Link>
+            {location.pathname !== '/signup' && <Link className="button button-small button-primary" to="/signup" onClick={() => setMenuOpen(false)}>{t('Plan a trip')} <span>↗</span></Link>}
           </>}
         </nav>
       </div>
