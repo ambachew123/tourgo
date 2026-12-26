@@ -34,7 +34,7 @@ function AttractionCard({ place, index }) {
   const { t } = useLanguage();
   const image = place.image || place.photo_url || demoAttractions[index % demoAttractions.length].image;
   return <article className="attraction-card"><div className="attraction-image" style={{ backgroundImage: `url("${image}")` }}><span className="attraction-number">0{index + 1}</span></div>
-    <div className="attraction-copy"><div><h3>{displayName(place)}</h3><p>{t(place.description || 'Discover the stories and heritage of this unforgettable place.')}</p></div><span className="attraction-fee">{money(place.entrance_fee ?? place.entranceFee)} <small>{t('entry')}</small></span></div>
+    <div className="attraction-copy"><div><h3>{t(displayName(place))}</h3><p>{t(place.description || 'Discover the stories and heritage of this unforgettable place.')}</p></div><span className="attraction-fee">{money(place.entrance_fee ?? place.entranceFee)} <small>{t('entry')}</small></span></div>
   </article>;
 }
 
@@ -81,7 +81,7 @@ export default function HomePage() {
       <div className="hero-backdrop" />
       <div className="hero-content">
         <span className="hero-kicker"><span /> {t('THE ROYAL CITY IS CALLING')}</span>
-        <h1>{t('Find your way')}<br />{t('to')} <em>{t('Gondar.')}</em></h1>
+        <h1>{t('Gondar is the brain of Ethiopia.')}</h1>
         <p>{t('Stay somewhere special. Meet a local who knows every story. Make the kind of memories that stay with you.')}</p>
         <div className="hero-actions"><Link to="/booking" className="button button-light">{t('Plan your Gondar trip')} <span>↗</span></Link><a href="#stays" className="hero-explore">{t('Explore stays')} <span>↓</span></a></div>
         <div className="hero-footnote"><div className="avatar-stack"><span>M</span><span>S</span><span>A</span></div><span><strong>{t('Local knowledge,')}</strong> {t('always included.')}</span></div>

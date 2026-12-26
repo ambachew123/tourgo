@@ -10,8 +10,28 @@ const steps = ['Your stay', 'Your guide', 'The places', 'Your plan'];
 const defaultRoomOptions = ['Standard room', 'Twin room', 'Deluxe room'];
 
 function roomOptionsFor(hotel) {
-  const options = hotel?.rooms || hotel?.room_types || hotel?.roomTypes;
-  return Array.isArray(options) && options.length ? options : defaultRoomOptions;
+  const options = [hotel?.rooms, hotel?.room_types, hotel?.roomTypes]
+    .find((candidate) => Array.isArray(candidate) && candidate.length > 0);
+  return options || defaultRoomOptions;
+}
+
+function roomHasIds(rooms) {
+  return rooms.every((room) => room && typeof room === 'object' && (room.id ?? room.room_id) != null);
+}
+
+function roomId(room) {
+  return room && typeof room === 'object' ? String(room.id ?? room.room_id ?? '') : '';
+}
+
+function roomLabel(room, index) {
+  if (!room || typeof room !== 'object') return room;
+  return room.name || room.room_type || room.type || `Room ${index + 1}`;
+}
+
+function selectedRoomLabel(hotel, selection) {
+  if (selection.roomType) return selection.roomType;
+  const room = roomOptionsFor(hotel).find((option) => roomId(option) === String(selection.roomId));
+  return room ? roomLabel(room, 0) : 'Selected room';
 }
 
 export default function BookingWizard() {
@@ -148,11 +168,12 @@ export default function BookingWizard() {
             <div className="select-hotel-list">{catalog.hotels.map((hotel) => <button type="button" key={hotel.id || hotel.name} onClick={() => {
               const roomOptions = roomOptionsFor(hotel);
               const firstRoom = roomOptions[0];
+              const hasRoomIds = roomHasIds(roomOptions);
               setSelection((current) => ({
                 ...current,
                 hotel,
-                roomId: firstRoom && typeof firstRoom === 'object' ? firstRoom.id || '' : '',
-                roomType: firstRoom && typeof firstRoom !== 'object' ? firstRoom : '',
+                roomId: hasRoomIds ? roomId(firstRoom) : '',
+                roomType: hasRoomIds ? '' : roomLabel(firstRoom, 0),
               }));
             }} className={`select-hotel ${selection.hotel?.id === hotel.id ? 'selected' : ''}`}>
               <img src={hotel.image || hotel.photo_url || demoHotels[0].image} alt="" /><span className="select-hotel-copy"><strong>{displayName(hotel)}</strong><small>{t(hotel.location || hotel.address || 'Gondar, Ethiopia')}</small><small>{hotel.available_rooms ?? hotel.availableRooms ?? t('Several')} {t('rooms available')}</small></span><span className="select-hotel-price"><strong>{money(hotel.price_per_night ?? hotel.pricePerNight)}</strong><small>/ {t('night')}</small></span><span className="select-radio">{selection.hotel?.id === hotel.id ? '✓' : ''}</span>
@@ -160,7 +181,7 @@ export default function BookingWizard() {
             {selection.hotel && <div className="pay-at-hotel"><span>🏨</span><div><strong>{t('Pay at Hotel — No online hotel charge')}</strong><p>{t('Your hotel room cost is kept separate from tour checkout.')}</p></div></div>}
             {selection.hotel && (() => {
               const roomOptions = roomOptionsFor(selection.hotel);
-              const optionsHaveIds = roomOptions.some((room) => typeof room === 'object' && room !== null);
+              const optionsHaveIds = roomHasIds(roomOptions);
               return <label className="room-picker">{t(optionsHaveIds ? 'Available room' : 'Room preference')}
                 <select value={optionsHaveIds ? selection.roomId : selection.roomType} onChange={(event) => setSelection({
                   ...selection,
@@ -168,7 +189,7 @@ export default function BookingWizard() {
                   roomType: optionsHaveIds ? '' : event.target.value,
                 })}>
                   <option value="">{t('Choose a room')}</option>
-                  {roomOptions.map((room, index) => <option key={room.id || room.name || room || index} value={typeof room === 'object' ? room.id : room}>{typeof room === 'object' ? room.name || room.room_type || `Room ${index + 1}` : room}</option>)}
+                  {roomOptions.map((room, index) => <option key={roomId(room) || roomLabel(room, index)} value={optionsHaveIds ? roomId(room) : roomLabel(room, index)}>{t(roomLabel(room, index))}</option>)}
                 </select>
               </label>;
             })()}
@@ -184,12 +205,12 @@ export default function BookingWizard() {
           </button>)}</div></>}
           {step === 2 && <><div className="wizard-title"><span className="eyebrow">{t('03 — YOUR ITINERARY')}</span><h2>{t('What speaks to you?')}</h2><p>{t('Pick the places you’d love to explore. Your guide will take it from there.')}</p></div><div className="wizard-attractions">{catalog.attractions.map((place) => {
             const chosen = selection.attractions.some((item) => item.id === place.id);
-            return <button type="button" key={place.id || place.name} onClick={() => toggleAttraction(place)} className={`wizard-place ${chosen ? 'selected' : ''}`}><img src={place.image || place.photo_url || demoAttractions[0].image} alt="" /><span className="wizard-place-copy"><strong>{displayName(place)}</strong><small>{t(place.description || 'A must-see Gondar landmark.')}</small><b>{money(place.entrance_fee ?? place.entranceFee)} <small>{t('entry')}</small></b></span><span className="check-square">{chosen ? '✓' : '+'}</span></button>;
+            return <button type="button" key={place.id || place.name} onClick={() => toggleAttraction(place)} className={`wizard-place ${chosen ? 'selected' : ''}`}><img src={place.image || place.photo_url || demoAttractions[0].image} alt="" /><span className="wizard-place-copy"><strong>{t(displayName(place))}</strong><small>{t(place.description || 'A must-see Gondar landmark.')}</small><b>{money(place.entrance_fee ?? place.entranceFee)} <small>{t('entry')}</small></b></span><span className="check-square">{chosen ? '✓' : '+'}</span></button>;
           })}</div></>}
           {step === 3 && <><div className="wizard-title"><span className="eyebrow">{t('04 — YOUR PLAN')}</span><h2>{t('Looks like a good trip.')}</h2><p>{t('One last look before we make it yours.')}</p></div><div className="confirm-summary">
-            <div><span className="summary-icon">⌂</span><div><small>{t('YOUR STAY · PAY AT HOTEL')}</small><strong>{displayName(selection.hotel)}</strong><p>{t(selection.roomType || selection.hotel.rooms?.find((room) => room.id === selection.roomId)?.name || selection.hotel.room_types?.find((room) => typeof room === 'object' && room.id === selection.roomId)?.name || 'Selected room')} · {selection.checkIn} → {selection.checkOut} · {days} {t(days === 1 ? 'night' : 'nights')}</p></div></div>
+            <div><span className="summary-icon">⌂</span><div><small>{t('YOUR STAY · PAY AT HOTEL')}</small><strong>{displayName(selection.hotel)}</strong><p>{t(selectedRoomLabel(selection.hotel, selection))} · {selection.checkIn} → {selection.checkOut} · {days} {t(days === 1 ? 'night' : 'nights')}</p></div></div>
             <div><span className="summary-icon">✳</span><div><small>{t('YOUR LOCAL GUIDE')}</small><strong>{displayName(selection.guide)}</strong><p>{t('Pickup at')} {selection.pickupLocation}, {selection.pickupTime}</p></div></div>
-            <div><span className="summary-icon">⌖</span><div><small>{t('ON YOUR ITINERARY')}</small><strong>{selection.attractions.map(displayName).join(', ')}</strong></div></div>
+            <div><span className="summary-icon">⌖</span><div><small>{t('ON YOUR ITINERARY')}</small><strong>{selection.attractions.map((place) => t(displayName(place))).join(', ')}</strong></div></div>
           </div></>}
           <div className="wizard-actions">{step > 0 && <button className="button button-outline" type="button" onClick={() => { setError(''); setStep((current) => current - 1); }}>← {t('Back')}</button>}
             {step < 3 ? <button className="button button-primary" type="button" onClick={continueStep}>{t('Continue')} <span>→</span></button> : <SubmitButton busy={busy} className="button button-primary" onClick={confirmBooking}>{t('Confirm my trip')} <span>↗</span></SubmitButton>}</div>

@@ -1,4 +1,5 @@
 import { useLanguage } from '../context/LanguageContext';
+import { money } from '../data/demo';
 
 export function tripDays(checkIn, checkOut) {
   if (!checkIn || !checkOut) return 1;
@@ -20,10 +21,10 @@ export default function PriceBreakdown({ guide, attractions = [] }) {
         <div><span className="eyebrow">{t('YOUR CHECKOUT')}</span><h3>{t('Tour & guide total')}</h3></div>
         <span className="secure-icon">✓</span>
       </div>
-      <div className="price-line"><span>{t('Local guide · 1 tour')}</span><strong>{guideRate} ETB</strong></div>
+      <div className="price-line"><span>{t('Local guide · 1 tour')}</span><strong>{money(guideRate)}</strong></div>
       {attractions.map((place) => (
         <div className="price-line" key={place.id || place.name}>
-          <span>{place.name} · {t('Entrance fee')}</span><strong>{Number(place.entrance_fee ?? place.entranceFee ?? 0)} ETB</strong>
+          <span>{t(place.name)} · {t('Entrance fee')}</span><strong>{money(place.entrance_fee ?? place.entranceFee)}</strong>
         </div>
       ))}
       <div className="price-total"><span>{t('Total to confirm')}</span><strong>{total.toLocaleString()} <small>ETB</small></strong></div>
