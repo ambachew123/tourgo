@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/auth/AuthContext';
+import { DEMO_ADMIN_PASSWORD, DEMO_ADMIN_USERNAME, useAuth } from '../context/auth/AuthContext';
 import { Notice, SubmitButton } from '../components/UI';
 import { DEMO_MODE } from '../services/api';
 import { normalizeRole } from '../types';
@@ -76,7 +76,9 @@ export default function AuthPage({ mode }) {
       <span className="eyebrow">{t(isStaff ? 'TEAM & LOCAL EXPERTS' : 'YOUR NEXT ADVENTURE STARTS HERE')}</span>
       <h1>{t(isSignup ? 'Let’s get you there.' : isStaff ? 'Welcome back.' : 'Good to have you.')}</h1>
       <p className="auth-intro">{t(isSignup ? 'Create your account and start planning a trip that feels like you.' : isStaff ? 'Sign in to manage your assignments and trips.' : 'Sign in to pick up where your Gondar story left off.')}</p>
-      {DEMO_MODE && <Notice kind="info">{t(isStaff ? 'Demo mode: guides use admin-created credentials. Configure VITE_DEMO_ADMIN_USERNAME and VITE_DEMO_ADMIN_PASSWORD in .env for Admin access.' : 'Demo mode: your account is stored in this browser only; no backend is connected.')}</Notice>}
+      {DEMO_MODE && <Notice kind="info">{isStaff
+        ? <>{t('Demo staff login')}: <code>{DEMO_ADMIN_USERNAME}</code> / <code>{DEMO_ADMIN_PASSWORD}</code><br />{t('Sign in as Admin to create guide accounts.')}</>
+        : t('Demo mode: your account is stored in this browser only; no backend is connected.')}</Notice>}
       {location.state?.message && <Notice kind="success">{t(location.state.message)}</Notice>}
       <form onSubmit={submit} className="auth-form">
         {isSignup && <label>{t('Your name')}<input autoComplete="name" value={fields.name} onChange={set('name')} placeholder={t('e.g. Hana Tadesse')} /></label>}

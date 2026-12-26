@@ -6,8 +6,8 @@ import { normalizeRole } from '../../types';
 const AuthContext = createContext(null);
 const TOKEN_KEY = 'tourgo_token';
 const USER_KEY = 'tourgo_user';
-const DEMO_ADMIN_USERNAME = String(import.meta.env.VITE_DEMO_ADMIN_USERNAME || '').trim().toLowerCase();
-const DEMO_ADMIN_PASSWORD = String(import.meta.env.VITE_DEMO_ADMIN_PASSWORD || '');
+export const DEMO_ADMIN_USERNAME = String(import.meta.env.VITE_DEMO_ADMIN_USERNAME || 'admin').trim().toLowerCase();
+export const DEMO_ADMIN_PASSWORD = String(import.meta.env.VITE_DEMO_ADMIN_PASSWORD || 'TourGo-Demo-Admin!');
 
 function decodeToken(token) {
   try {
