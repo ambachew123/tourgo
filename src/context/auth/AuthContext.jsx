@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { api, DEMO_MODE } from '../../services/api';
 import { useDemoData } from '../DemoDataContext';
-import { normalizeRole } from '../../types';
+import { isUserRole, normalizeRole } from '../../types';
 
 const AuthContext = createContext(null);
 const TOKEN_KEY = 'tourgo_token';
@@ -29,25 +29,70 @@ function saveSession(user) {
   return token;
 }
 
+function readStoredUser() {
+  try {
+    return JSON.parse(localStorage.getItem(USER_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }) {
   const { guides, tourists, upsertTourist } = useDemoData();
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
-  const [user, setUser] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(USER_KEY) || 'null');
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(() => DEMO_MODE ? readStoredUser() : null);
+  const [authReady, setAuthReady] = useState(() => DEMO_MODE || !localStorage.getItem(TOKEN_KEY));
+  const [authError, setAuthError] = useState('');
 
   useEffect(() => {
     const onUnauthorized = () => {
       setToken(null);
       setUser(null);
+      setAuthError('');
     };
     window.addEventListener('tourgo:unauthorized', onUnauthorized);
     return () => window.removeEventListener('tourgo:unauthorized', onUnauthorized);
   }, []);
+
+  useEffect(() => {
+    if (DEMO_MODE) return;
+    if (!token || user) {
+      setAuthReady(true);
+      return;
+    }
+
+    let active = true;
+    setAuthReady(false);
+    setAuthError('');
+    api.get('/api/auth/me')
+      .then((response) => {
+        const result = authResult(response);
+        const restoredUser = result?.user || result;
+        if (!restoredUser || !isUserRole(normalizeRole(restoredUser))) {
+          throw new Error('The server returned an invalid user session.');
+        }
+        if (!active) return;
+        localStorage.setItem(USER_KEY, JSON.stringify(restoredUser));
+        setUser(restoredUser);
+      })
+      .catch((requestError) => {
+        if (!active) return;
+        if (requestError.status === 401) {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(USER_KEY);
+          setToken(null);
+          setUser(null);
+          return;
+        }
+        setUser(null);
+        setAuthError(requestError.message || 'Could not restore your session.');
+      })
+      .finally(() => {
+        if (active) setAuthReady(true);
+      });
+
+    return () => { active = false; };
+  }, [token, user]);
 
   const signIn = async (credentials, staff = false) => {
     if (DEMO_MODE) {
@@ -79,6 +124,8 @@ export function AuthProvider({ children }) {
       const nextToken = saveSession(nextUser);
       setToken(nextToken);
       setUser(nextUser);
+      setAuthError('');
+      setAuthReady(true);
       return nextUser;
     }
 
@@ -93,6 +140,8 @@ export function AuthProvider({ children }) {
     localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
     setToken(nextToken);
     setUser(nextUser);
+    setAuthError('');
+    setAuthReady(true);
     return nextUser;
   };
 
@@ -129,9 +178,19 @@ export function AuthProvider({ children }) {
     localStorage.removeItem(USER_KEY);
     setToken(null);
     setUser(null);
+    setAuthError('');
+    setAuthReady(true);
   };
 
-  const value = useMemo(() => ({ token, user, signIn, signUp, signOut }), [token, user, guides, tourists, upsertTourist]);
+  const value = useMemo(() => ({
+    token,
+    user,
+    authReady,
+    authError,
+    signIn,
+    signUp,
+    signOut,
+  }), [token, user, authReady, authError, guides, tourists, upsertTourist]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

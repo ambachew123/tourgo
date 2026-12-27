@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { displayName, money } from '../data/demo';
 import { useDemoData } from '../context/DemoDataContext';
 import { EmptyState, Notice, PageHeading } from '../components/UI';
+import { api, DEMO_MODE } from '../services/api';
 import { useLanguage } from '../context/LanguageContext';
 
 const blankGuide = { name: '', phone: '', languages: '', specialty: '', email: '', price_per_tour: '', availability: 'Available daily' };
@@ -57,7 +58,7 @@ export default function AdminDashboard() {
 
   const clearNotice = () => { setError(''); setMessage(''); };
 
-  const createGuide = (event) => {
+  const createGuide = async (event) => {
     event.preventDefault();
     clearNotice();
     if (!guideForm.name.trim() || !guideForm.phone.trim() || !guideForm.languages.trim() || !guideForm.specialty.trim() || Number(guideForm.price_per_tour) <= 0) {
@@ -65,6 +66,26 @@ export default function AdminDashboard() {
       return;
     }
     try {
+      if (!DEMO_MODE) {
+        const response = await api.post('/api/auth/admin/guides', {
+          name: guideForm.name.trim(),
+          phone: guideForm.phone.trim(),
+          ...(guideForm.email.trim() ? { email: guideForm.email.trim() } : {}),
+        });
+        const guide = response?.user;
+        const username = response?.credentials?.username;
+        const password = response?.credentials?.password;
+        if (!guide || !username || !password) {
+          throw new Error('The server did not return the guide login credentials.');
+        }
+        const sms = `Welcome to TOURGO, ${guide.name || guide.full_name}. Your guide portal login: Username: ${username} | Password: ${password}`;
+        setCreatedGuide({ ...guide, name: guide.name || guide.full_name, username, password, sms });
+        setShowSmsPreview(true);
+        setGuideForm(blankGuide);
+        setMessage('Guide account created. Copy and share the one-time credentials securely.');
+        return;
+      }
+
       const username = uniqueUsername(guideForm.name.trim(), guides);
       const password = temporaryPassword(guides);
       const guide = upsertCatalogItem('guides', {
@@ -245,7 +266,7 @@ export default function AdminDashboard() {
           </div>
           <div className="admin-inline-actions"><button className="button button-primary" type="submit">{editingCatalog?.collection === 'guides' ? t('Save guide') : t('Create guide account')} <span>↗</span></button>{editingCatalog?.collection === 'guides' && <button className="button button-outline" type="button" onClick={() => { setEditingCatalog(null); setGuideForm(blankGuide); }}>Cancel</button>}</div>
         </form>
-        {createdGuide && <div className="created-credentials"><div><span className="eyebrow">{t('ACCOUNT READY · SIMULATED SMS')}</span><strong>{createdGuide.name}</strong><p>{createdGuide.phone}</p></div><div className="credentials-lines"><span>{t('Username')} <strong>{createdGuide.username}</strong></span><span>{t('Password')} <strong>{createdGuide.password}</strong></span></div><button type="button" className="button button-outline" onClick={() => setShowSmsPreview(true)}>{t('View SMS preview')}</button></div>}
+        {createdGuide && <div className="created-credentials"><div><span className="eyebrow">{t(DEMO_MODE ? 'ACCOUNT READY · SIMULATED SMS' : 'ACCOUNT READY · ONE-TIME CREDENTIALS')}</span><strong>{createdGuide.name}</strong><p>{createdGuide.phone}</p></div><div className="credentials-lines"><span>{t('Username')} <strong>{createdGuide.username}</strong></span><span>{t('Password')} <strong>{createdGuide.password}</strong></span></div><button type="button" className="button button-outline" onClick={() => setShowSmsPreview(true)}>{t(DEMO_MODE ? 'View SMS preview' : 'View credentials')}</button></div>}
       </section>
       <section className="admin-panel"><div className="panel-heading"><span className="eyebrow">{t('YOUR LOCAL NETWORK')}</span><h2>{t('Active tour guides')} <span className="count-pill">{guides.length}</span></h2></div>
         {guides.length ? <div className="admin-guide-list">{guides.map((guide) => <div className="admin-guide-row" key={guide.id || guide.email}><span className="admin-guide-avatar">{displayName(guide).charAt(0)}</span><div><strong>{displayName(guide)}</strong><small>{guide.phone || guide.username || guide.email} · {Array.isArray(guide.languages) ? guide.languages.join(', ') : guide.languages}</small><small>{guide.specialty || t('Local expert')} · {guide.availability || t('Availability not set')}</small></div><span>{money(guide.price_per_tour ?? guide.pricePerTour ?? 0)}<small> / {t('tour')}</small></span><button className="icon-button" type="button" aria-label={`Edit ${displayName(guide)}`} onClick={() => editCatalogItem('guides', guide)}>✎</button><button className="icon-button" type="button" aria-label={`Delete ${displayName(guide)}`} onClick={() => removeCatalogItem('guides', guide)}>×</button></div>)}</div> : <p className="muted-copy">{t('No guides in the catalog yet.')}</p>}
@@ -285,6 +306,6 @@ export default function AdminDashboard() {
       {smsLogs.length ? <div className="sms-log-list">{smsLogs.map((log) => <article className="sms-log-row" key={log.id}><div><strong>{log.guide_name} · {log.phone}</strong><small>{new Date(log.sent_at).toLocaleString()} · {t(log.status)}</small><p>{log.message}</p></div><div className="credentials-lines"><span>{t('Username')} <strong>{log.username}</strong></span><span>{t('Password')} <strong>{log.password}</strong></span></div></article>)}</div> : <EmptyState title="No SMS logs yet." text="Create a guide account to preview and log the simulated welcome message." />}
     </section>}
 
-    {showSmsPreview && createdGuide && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowSmsPreview(false); }}><section className="sms-preview-modal" role="dialog" aria-modal="true" aria-labelledby="sms-preview-title"><button type="button" className="icon-button modal-close" aria-label={t('Close SMS preview')} onClick={() => setShowSmsPreview(false)}>×</button><span className="eyebrow">{t('SIMULATED SMS · SAVED TO SMS LOGS')}</span><h2 id="sms-preview-title">{t('Guide welcome message')}</h2><p>{t('To')}: {createdGuide.phone}</p><div className="sms-message">{createdGuide.sms}</div><div className="credentials-lines"><span>{t('Username')} <strong>{createdGuide.username}</strong></span><span>{t('Password')} <strong>{createdGuide.password}</strong></span></div><button type="button" className="button button-primary" onClick={() => setShowSmsPreview(false)}>{t('Done')}</button></section></div>}
+    {showSmsPreview && createdGuide && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowSmsPreview(false); }}><section className="sms-preview-modal" role="dialog" aria-modal="true" aria-labelledby="sms-preview-title"><button type="button" className="icon-button modal-close" aria-label={t('Close SMS preview')} onClick={() => setShowSmsPreview(false)}>×</button><span className="eyebrow">{t(DEMO_MODE ? 'SIMULATED SMS · SAVED TO SMS LOGS' : 'ONE-TIME CREDENTIALS · COPY BEFORE CLOSING')}</span><h2 id="sms-preview-title">{t(DEMO_MODE ? 'Guide welcome message' : 'Guide credentials')}</h2><p>{t('To')}: {createdGuide.phone}</p><div className="sms-message">{createdGuide.sms}</div><div className="credentials-lines"><span>{t('Username')} <strong>{createdGuide.username}</strong></span><span>{t('Password')} <strong>{createdGuide.password}</strong></span></div><button type="button" className="button button-primary" onClick={() => setShowSmsPreview(false)}>{t('Done')}</button></section></div>}
   </div></main>;
 }

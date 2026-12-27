@@ -4,6 +4,7 @@ import { useAuth } from './context/auth/AuthContext';
 import { ProtectedRoute } from './components/RouteGuard';
 import HomePage from './pages/HomePage';
 import AuthPage from './pages/AuthPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import BookingWizard from './pages/BookingWizard';
 import BookingsPage from './pages/BookingsPage';
 import GuideDashboard from './pages/GuideDashboard';
@@ -55,6 +56,7 @@ function Shell() {
     <Route path="/login" element={<AuthPage mode="tourist-login" key={location.pathname} />} />
     <Route path="/staff-login" element={<AuthPage mode="staff-login" key={location.pathname} />} />
     <Route path="/signup" element={<AuthPage mode="signup" key={location.pathname} />} />
+    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
     <Route path="/forbidden" element={<ForbiddenPage />} />
     <Route element={<ProtectedRoute roles={['TOURIST']} />}>
       <Route path="/booking" element={<BookingWizard />} />

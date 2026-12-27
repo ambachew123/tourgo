@@ -36,31 +36,53 @@ export default function AuthPage({ mode }) {
   const submit = async (event) => {
     event.preventDefault();
     setError('');
-    if (fields.password.length < 8) { setError(t('Use a password with at least 8 characters.')); return; }
+    const identifier = fields.identifier.trim();
+    const identifierIsEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier);
+    const backendSignupPasswordIsStrong = !isSignup || DEMO_MODE || (
+      fields.password.length >= 12
+      && /[a-z]/.test(fields.password)
+      && /[A-Z]/.test(fields.password)
+      && /\d/.test(fields.password)
+      && /[^A-Za-z0-9]/.test(fields.password)
+    );
+    if (fields.password.length < 8 || !backendSignupPasswordIsStrong) {
+      setError(t(isSignup && !DEMO_MODE ? 'Use at least 12 characters with uppercase, lowercase, a number, and a symbol.' : 'Use a password with at least 8 characters.'));
+      return;
+    }
     if (isSignup && !fields.name.trim()) { setError(t('Add your name to get started.')); return; }
-    if (!fields.identifier.trim()) { setError(t(isStaff ? 'Enter your username or email.' : 'Enter your email or phone number.')); return; }
-    if (!isStaff && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.identifier.trim()) && !/^\+?[\d\s().-]{7,18}$/.test(fields.identifier.trim())) {
+    if (!identifier) { setError(t(isStaff ? 'Enter your username or email.' : 'Enter your email or phone number.')); return; }
+    if (isSignup && !identifierIsEmail) {
+      setError(t('Enter a valid email address to create an account.'));
+      return;
+    }
+    if (!isStaff && !identifierIsEmail && !/^\+?[\d\s().-]{7,18}$/.test(identifier)) {
       setError(t('Enter a valid email address or phone number.'));
+      return;
+    }
+    if (!isStaff && !isSignup && !DEMO_MODE && !identifierIsEmail) {
+      setError(t('Enter a valid email address to sign in.'));
       return;
     }
     setBusy(true);
     try {
       if (isSignup) {
-        const contact = fields.identifier.trim();
         const credentials = {
-          ...(contact.includes('@') ? { email: contact } : { phone: contact }),
+          email: identifier,
           password: fields.password,
         };
         await signUp({
           name: fields.name.trim(),
           ...credentials,
+          ...(fields.phone.trim() ? { phone: fields.phone.trim() } : {}),
         });
         signOut();
         navigate('/login', { replace: true, state: { message: 'Account created. Sign in to open your dashboard.' } });
       } else {
         const payload = isStaff
-          ? { usernameOrEmail: fields.identifier.trim(), password: fields.password }
-          : { ...(fields.identifier.includes('@') ? { email: fields.identifier.trim() } : { phone: fields.identifier.trim() }), password: fields.password };
+          ? { usernameOrEmail: identifier, password: fields.password }
+          : DEMO_MODE && !identifierIsEmail
+            ? { phone: identifier, password: fields.password }
+            : { email: identifier, password: fields.password };
         const user = await signIn(payload, isStaff);
         navigate(allowedDestination(user, location.state?.from?.pathname), { replace: true });
       }
@@ -80,11 +102,13 @@ export default function AuthPage({ mode }) {
         ? <>{t('Demo staff login')}: <code>{DEMO_ADMIN_USERNAME}</code> / <code>{DEMO_ADMIN_PASSWORD}</code><br />{t('Sign in as Admin to create guide accounts.')}</>
         : t('Demo mode: your account is stored in this browser only; no backend is connected.')}</Notice>}
       {location.state?.message && <Notice kind="success">{t(location.state.message)}</Notice>}
+      {location.state?.sessionError && <Notice>{location.state.sessionError}</Notice>}
       <form onSubmit={submit} className="auth-form">
         {isSignup && <label>{t('Your name')}<input autoComplete="name" value={fields.name} onChange={set('name')} placeholder={t('e.g. Hana Tadesse')} /></label>}
-        <label>{t(isStaff ? 'Username or email' : 'Email or phone')}<input autoComplete={isStaff ? 'username' : 'email'} value={fields.identifier} onChange={set('identifier')} placeholder={t(isStaff ? 'Your username or email' : 'you@example.com')} /></label>
+        <label>{t(isStaff ? 'Username or email' : isSignup || !DEMO_MODE ? 'Email address' : 'Email or phone')}<input autoComplete={isStaff ? 'username' : 'email'} value={fields.identifier} onChange={set('identifier')} placeholder={t(isStaff ? 'Your username or email' : 'you@example.com')} /></label>
         {isSignup && <label>{t('Phone')} <span className="optional">({t('optional')})</span><input autoComplete="tel" value={fields.phone} onChange={set('phone')} placeholder="+251 ..." /></label>}
-        <label>{t('Password')}<input autoComplete={isSignup ? 'new-password' : 'current-password'} type="password" value={fields.password} onChange={set('password')} placeholder={t('At least 8 characters')} /></label>
+        <label>{t('Password')}<input autoComplete={isSignup ? 'new-password' : 'current-password'} type="password" value={fields.password} onChange={set('password')} placeholder={t(isSignup && !DEMO_MODE ? '12+ characters, mixed case, number, symbol' : 'At least 8 characters')} /></label>
+        {!isSignup && !isStaff && <Link className="forgot-password-link" to="/forgot-password">{t('Forgot Password?')}</Link>}
         <Notice>{error}</Notice>
         <SubmitButton busy={busy} className="button button-primary button-full">{t(isSignup ? 'Create my account' : 'Sign in')} <span>↗</span></SubmitButton>
       </form>

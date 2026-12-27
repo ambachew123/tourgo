@@ -1,4 +1,4 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE !== 'false';
 const TOKEN_KEY = 'tourgo_token';
 
